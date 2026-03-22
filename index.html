@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Haptic Experience Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+            background-color: #ffffff;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .step-active {
+            animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            display: flex;
+        }
+
+        .step-hidden {
+            display: none;
+        }
+
+        @keyframes fadeUp {
+            from { 
+                opacity: 0; 
+                transform: translateY(12px); 
+            }
+            to { 
+                opacity: 1; 
+                transform: translateY(0); 
+            }
+        }
+
+        @keyframes textFadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.15);
+            transform: scale(0);
+            animation: ripple-animation 0.6s linear;
+            pointer-events: none;
+        }
+
+        @keyframes ripple-animation {
+            to {
+                transform: scale(4);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body class="flex justify-center min-h-screen sm:bg-[#f2f4f6]">
+
+    <div class="w-full max-w-md bg-white h-[100dvh] flex flex-col relative shadow-none sm:shadow-lg">
+        
+        <div class="h-14 flex items-center px-4 shrink-0">
+            <button id="backBtn" onclick="prevStep()" class="p-2 transition-opacity duration-300 opacity-0 pointer-events-none active:scale-95">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8b95a1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="px-6 pb-6 flex gap-1.5 shrink-0">
+            <div id="progress-1" class="h-1 flex-1 bg-[#191f28] rounded-full transition-colors duration-300"></div>
+            <div id="progress-2" class="h-1 flex-1 bg-[#e5e8eb] rounded-full transition-colors duration-300"></div>
+            <div id="progress-3" class="h-1 flex-1 bg-[#e5e8eb] rounded-full transition-colors duration-300"></div>
+        </div>
+
+        <header class="px-6 pb-4 shrink-0 space-y-1.5">
+            <h1 id="main-title" class="text-[28px] font-bold text-[#191f28] tracking-tight leading-snug h-[84px]"></h1>
+            <p id="step-desc" class="text-[15px] text-[#8b95a1] font-medium h-[22px]"></p>
+        </header>
+
+        <main class="px-6 flex-1 flex flex-col justify-center py-6">
+            
+            <div id="step1" class="step-active w-full">
+                <button onclick="playPattern('error')" class="haptic-btn relative overflow-hidden w-full py-16 bg-[#313236] text-white rounded-[24px] active:scale-[0.97] transition-all duration-200 flex justify-center items-center shadow-sm">
+                    <span class="text-[20px] font-semibold">버튼</span>
+                </button>
+            </div>
+
+            <div id="step2" class="step-hidden w-full">
+                <button onclick="playPattern('lottery')" class="haptic-btn relative overflow-hidden w-full py-16 bg-[#313236] text-white rounded-[24px] active:scale-[0.97] transition-all duration-200 flex justify-center items-center shadow-sm">
+                    <span class="text-[20px] font-semibold">눌러서 뽑기</span>
+                </button>
+            </div>
+
+            <div id="step3" class="step-hidden w-full">
+                <button onclick="playPattern('success')" class="haptic-btn relative overflow-hidden w-full py-16 bg-[#313236] text-white rounded-[24px] active:scale-[0.97] transition-all duration-200 flex justify-center items-center shadow-sm">
+                    <span class="text-[20px] font-semibold">Correct</span>
+                </button>
+            </div>
+
+        </main>
+
+        <div class="px-6 pb-8 pt-2 shrink-0 safe-area-bottom flex flex-col gap-2">
+            <button id="nextBtn" disabled onclick="handleNextBtnClick()" class="w-full py-4 bg-[#f2f4f6] text-[#b0b8c1] rounded-[16px] font-semibold text-[17px] transition-all duration-300">
+                다음으로
+            </button>
+        </div>
+
+        <!-- Confirm Dialog -->
+        <div id="confirmDialog" class="absolute inset-0 z-50 flex items-center justify-center bg-black/40 opacity-0 pointer-events-none transition-opacity duration-300">
+            <div id="dialogContent" class="bg-white w-[80%] max-w-[320px] rounded-[16px] p-6 shadow-xl transform scale-95 transition-transform duration-300">
+                <p class="text-[22px] font-bold text-[#191f28] mb-6 leading-snug text-left">
+                    발표자가 다음 주제로<br>넘어가달라고 했나요?
+                </p>
+                <div class="flex gap-2 w-full">
+                    <button onclick="hideConfirmDialog()" class="flex-1 py-3.5 bg-[#f2f4f6] text-[#4e5968] rounded-[12px] font-semibold text-[15px] active:scale-[0.98] transition-all">
+                        아니요
+                    </button>
+                    <button onclick="confirmNextStep()" class="flex-1 py-3.5 bg-[#191f28] text-white rounded-[12px] font-semibold text-[15px] active:scale-[0.98] transition-all">
+                        예
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let audioCtx;
+        let isPlaying = false;
+        let currentStep = 1;
+
+        const stepTitles = [
+            "소리를 키고<br>아래 버튼을 눌러봐요",
+            "다음으로<br>보상 관련 사례에요",
+            "마지막으로<br>시스템의 감정 표현 사례에요"
+        ];
+
+        const stepDescriptions = [
+            "",
+            "무신사의 뽑기 햅틱을 간접적으로 경험할 수 있어요",
+            "경쾌한 확인을 간접적으로 경험할 수 있어요"
+        ];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function createBuzz(startTime, duration, vol, freq = 170, waveType = 'sawtooth') {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = waveType; 
+            osc.frequency.setValueAtTime(freq, startTime); 
+            
+            gain.gain.setValueAtTime(0, startTime);
+            gain.gain.linearRampToValueAtTime(vol, startTime + 0.01);
+            gain.gain.linearRampToValueAtTime(0, startTime + duration);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start(startTime);
+            osc.stop(startTime + duration);
+        }
+
+        function playPattern(type) {
+            if (isPlaying) return;
+            isPlaying = true;
+
+            const nextBtn = document.getElementById('nextBtn');
+            nextBtn.disabled = true;
+            nextBtn.className = "w-full py-4 bg-[#f2f4f6] text-[#b0b8c1] rounded-[16px] font-semibold text-[17px] transition-all duration-300";
+
+            initAudio();
+            let t = audioCtx.currentTime;
+            let duration = 0;
+            
+            if (type === 'error') {
+                createBuzz(t, 0.08, 0.8);
+                createBuzz(t + 0.12, 0.08, 0.8);
+                createBuzz(t + 0.24, 0.08, 0.8);
+                duration = 320;
+            } else if (type === 'lottery') {
+                let timeOffset = 0;
+                for (let i = 0; i < 20; i++) {
+                    timeOffset += 0.06 + Math.random() * 0.04;
+                    createBuzz(t + timeOffset, 0.03, 0.6, 120 + Math.random() * 40);
+                }
+                createBuzz(t + timeOffset + 0.3, 0.12, 0.8, 300);
+                duration = (timeOffset + 0.42) * 1000;
+            } else if (type === 'success') {
+                createBuzz(t, 0.04, 0.7, 140);
+                createBuzz(t + 0.1, 0.06, 0.9, 220);
+                duration = 160;
+            }
+
+            setTimeout(() => {
+                isPlaying = false;
+                nextBtn.disabled = false;
+                nextBtn.className = "w-full py-4 bg-[#191f28] text-white rounded-[16px] font-semibold text-[17px] transition-all duration-300 active:scale-[0.98]";
+            }, duration);
+        }
+
+        function updateProgressBar() {
+            for (let i = 1; i <= 3; i++) {
+                const bar = document.getElementById(`progress-${i}`);
+                if (i <= currentStep) {
+                    bar.classList.remove('bg-[#e5e8eb]');
+                    bar.classList.add('bg-[#191f28]');
+                } else {
+                    bar.classList.remove('bg-[#191f28]');
+                    bar.classList.add('bg-[#e5e8eb]');
+                }
+            }
+        }
+
+        function updateNavigationUI() {
+            const nextBtn = document.getElementById('nextBtn');
+            const backBtn = document.getElementById('backBtn');
+            
+            if (currentStep === 1) {
+                backBtn.style.opacity = '0';
+                backBtn.style.pointerEvents = 'none';
+            } else {
+                backBtn.style.opacity = '1';
+                backBtn.style.pointerEvents = 'auto';
+            }
+            
+            nextBtn.style.opacity = '1';
+            nextBtn.style.pointerEvents = 'auto';
+            nextBtn.disabled = true;
+            nextBtn.textContent = currentStep === 3 ? "처음으로" : "다음으로";
+            nextBtn.className = "w-full py-4 bg-[#f2f4f6] text-[#b0b8c1] rounded-[16px] font-semibold text-[17px] transition-all duration-300";
+
+            updateProgressBar();
+        }
+
+        function applyLetterAnimation(elementId, htmlString, delayOffset = 0, staggerStep = 0.03) {
+            const container = document.getElementById(elementId);
+            container.innerHTML = '';
+            
+            const parts = htmlString.split(/(<br>)/i);
+            let delayCount = 0;
+            
+            parts.forEach(part => {
+                if (part.toLowerCase() === '<br>') {
+                    container.appendChild(document.createElement('br'));
+                } else {
+                    const words = part.split(/( )/);
+                    words.forEach(word => {
+                        if (word === ' ') {
+                            container.appendChild(document.createTextNode(' '));
+                            delayCount++;
+                            return;
+                        }
+                        if (word === '') return;
+                        
+                        const wordSpan = document.createElement('span');
+                        wordSpan.className = 'inline-block';
+                        
+                        const chars = word.split('');
+                        chars.forEach(char => {
+                            const charSpan = document.createElement('span');
+                            charSpan.textContent = char;
+                            charSpan.className = 'inline-block opacity-0';
+                            charSpan.style.animation = `textFadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards`;
+                            charSpan.style.animationDelay = `${delayOffset + delayCount * staggerStep}s`;
+                            wordSpan.appendChild(charSpan);
+                            delayCount++;
+                        });
+                        
+                        container.appendChild(wordSpan);
+                    });
+                }
+            });
+        }
+
+        function updateTextWithAnimation() {
+            const titleHtml = stepTitles[currentStep - 1];
+            const descText = stepDescriptions[currentStep - 1];
+            
+            const stagger = 0.015;
+            applyLetterAnimation('main-title', titleHtml, 0, stagger);
+            
+            const descElement = document.getElementById('step-desc');
+            descElement.style.animation = 'none';
+            void descElement.offsetWidth; 
+            descElement.textContent = descText;
+            descElement.style.animation = 'textFadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both';
+        }
+
+        function handleNextBtnClick() {
+            if (currentStep === 3) {
+                nextStep();
+            } else {
+                showConfirmDialog();
+            }
+        }
+
+        function showConfirmDialog() {
+            const dialog = document.getElementById('confirmDialog');
+            const content = document.getElementById('dialogContent');
+            dialog.classList.remove('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-95');
+            content.classList.add('scale-100');
+        }
+
+        function hideConfirmDialog() {
+            const dialog = document.getElementById('confirmDialog');
+            const content = document.getElementById('dialogContent');
+            dialog.classList.add('opacity-0', 'pointer-events-none');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+        }
+
+        function confirmNextStep() {
+            hideConfirmDialog();
+            setTimeout(() => {
+                nextStep();
+            }, 200);
+        }
+
+        function nextStep() {
+            document.getElementById(`step${currentStep}`).className = 'step-hidden w-full';
+            
+            if (currentStep >= 3) {
+                currentStep = 1;
+            } else {
+                currentStep++;
+            }
+            
+            document.getElementById(`step${currentStep}`).className = 'step-active w-full';
+            updateTextWithAnimation();
+            updateNavigationUI();
+        }
+
+        function prevStep() {
+            if (currentStep <= 1) return;
+            
+            document.getElementById(`step${currentStep}`).className = 'step-hidden w-full';
+            currentStep--;
+            document.getElementById(`step${currentStep}`).className = 'step-active w-full';
+            updateTextWithAnimation();
+            updateNavigationUI();
+        }
+
+        document.querySelectorAll('.haptic-btn').forEach(button => {
+            button.addEventListener('click', function(e) {
+                const circle = document.createElement('span');
+                const diameter = Math.max(this.clientWidth, this.clientHeight);
+                const radius = diameter / 2;
+
+                circle.style.width = circle.style.height = `${diameter}px`;
+                circle.style.left = `${e.clientX - this.getBoundingClientRect().left - radius}px`;
+                circle.style.top = `${e.clientY - this.getBoundingClientRect().top - radius}px`;
+                circle.classList.add('ripple');
+
+                const ripple = this.getElementsByClassName('ripple')[0];
+                if (ripple) { ripple.remove(); }
+                this.appendChild(circle);
+            });
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            updateTextWithAnimation();
+            updateProgressBar();
+        });
+    </script>
+</body>
+</html>
